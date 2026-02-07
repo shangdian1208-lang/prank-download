@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>正在下載檔案...</title>
+  <style>
+    body {
+      font-family: Arial, "Microsoft JhengHei", sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+    }
+
+    .card {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.12);
+      padding: 30px;
+      border-radius: 16px;
+      width: 380px;
+      text-align: center;
+      box-shadow: 0 0 30px rgba(0,0,0,0.5);
+    }
+
+    h1 {
+      font-size: 18px;
+      margin-bottom: 10px;
+      line-height: 1.4;
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 14px;
+      background: rgba(255,255,255,0.12);
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 18px 0 10px;
+    }
+
+    .progress {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #38bdf8, #a78bfa);
+      transition: width 0.2s ease;
+    }
+
+    .status {
+      font-size: 14px;
+      opacity: 0.9;
+      margin-top: 6px;
+    }
+
+    .meta {
+      font-size: 13px;
+      opacity: 0.8;
+      margin-top: 10px;
+      text-align: left;
+    }
+
+    .meta div {
+      margin: 4px 0;
+    }
+
+    .btn {
+      margin-top: 18px;
+      background: #38bdf8;
+      border: none;
+      color: #0f172a;
+      font-weight: bold;
+      padding: 10px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      width: 100%;
+      font-size: 15px;
+    }
+
+    .btn:hover {
+      background: #0ea5e9;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    .final {
+      margin-top: 14px;
+      font-size: 15px;
+      color: #fbbf24;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <h1>正在下載：Windows_Update_2026.zip</h1>
+
+    <div class="progress-bar">
+      <div class="progress" id="progress"></div>
+    </div>
+
+    <div class="status" id="status">初始化下載...</div>
+
+    <div class="meta">
+      <div>下載速度：<span id="speed">0</span> MB/s</div>
+      <div>已下載：<span id="downloaded">0</span> MB / <span id="total">512</span> MB</div>
+      <div>剩餘時間：<span id="timeLeft">計算中...</span></div>
+    </div>
+
+    <button class="btn hidden" id="downloadBtn">重新下載</button>
+    <div class="final hidden" id="finalText">下載完成 ✅</div>
+  </div>
+
+  <script>
+    const progress = document.getElementById("progress");
+    const status = document.getElementById("status");
+    const finalText = document.getElementById("finalText");
+    const downloadBtn = document.getElementById("downloadBtn");
+
+    const speedEl = document.getElementById("speed");
+    const downloadedEl = document.getElementById("downloaded");
+    const totalEl = document.getElementById("total");
+    const timeLeftEl = document.getElementById("timeLeft");
+
+    const totalSize = 512; // MB
+    totalEl.innerText = totalSize;
+
+    let percent = 0;
+    let downloaded = 0;
+    let stuckMode = false;
+    let stuckCounter = 0;
+
+    const fakeSteps = [
+      "連接伺服器中...",
+      "下載更新檔案中...",
+      "驗證簽章中...",
+      "解壓縮檔案中...",
+      "寫入磁碟中...",
+      "同步資料中..."
+    ];
+
+    function randomSpeed() {
+      // 隨機速度範圍：0.3 ~ 12.0 MB/s
+      return (Math.random() * 11.7 + 0.3).toFixed(1);
+    }
+
+    function calcTimeLeft(speed) {
+      const remaining = totalSize - downloaded;
+      if (speed <= 0.2) return "未知";
+      const seconds = Math.ceil(remaining / speed);
+      if (seconds > 60) {
+        return `${Math.floor(seconds / 60)} 分 ${seconds % 60} 秒`;
+      }
+      return `${seconds} 秒`;
+    }
+
+    function triggerPrankDownload() {
+      const text = `
+恭喜你下載成功！
+
+但你剛剛其實被騙了🤣🤣🤣
+
+這只是惡搞而已～
+你剛剛卡在 99% 的時候是不是很急？
+
+by 惡搞工程師
+      `.trim();
+
+      const blob = new Blob([text], { type: "text/plain" });
+      const url = URL.createObjectURL(blob);
+
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "你被騙了.txt";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+
+      URL.revokeObjectURL(url);
+    }
+
+    function startFakeDownload() {
+      percent = 0;
+      downloaded = 0;
+      stuckMode = false;
+      stuckCounter = 0;
+
+      progress.style.width = "0%";
+      finalText.classList.add("hidden");
+      downloadBtn.classList.add("hidden");
+
+      const interval = setInterval(() => {
+
+        // 到 99% 進入卡住模式
+        if (percent >= 99 && !stuckMode) {
+          stuckMode = true;
+          status.innerText = "正在完成最後驗證...(99%)";
+        }
+
+        if (stuckMode) {
+          stuckCounter++;
+
+          // 卡住時速度亂跳但下載不動
+          let speed = (Math.random() * 0.6).toFixed(1);
+          speedEl.innerText = speed;
+          timeLeftEl.innerText = "約 1 分鐘";
+
+          // 卡個 6~12 秒
+          if (stuckCounter < 20 + Math.floor(Math.random() * 20)) {
+            status.innerText = "正在完成最後驗證...(99%)";
+            return;
+          } else {
+            // 解卡
+            stuckMode = false;
+          }
+        }
+
+        // 正常下載
+        let speed = parseFloat(randomSpeed());
+        speedEl.innerText = speed;
+
+        let add = Math.random() * 18 + 6; // MB
+        downloaded += add;
+
+        if (downloaded >= totalSize) downloaded = totalSize;
+
+        percent = Math.floor((downloaded / totalSize) * 100);
+        if (percent > 99) percent = 100;
+
+        progress.style.width = percent + "%";
+
+        downloadedEl.innerText = downloaded.toFixed(0);
+        timeLeftEl.innerText = calcTimeLeft(speed);
+
+        status.innerText = fakeSteps[Math.floor(Math.random() * fakeSteps.length)] + ` (${percent}%)`;
+
+        if (percent >= 100) {
+          clearInterval(interval);
+
+          status.innerText = "下載完成，準備開啟檔案...";
+          setTimeout(() => {
+            finalText.classList.remove("hidden");
+            status.innerText = "檔案已下載。";
+            triggerPrankDownload();
+            downloadBtn.classList.remove("hidden");
+          }, 1200);
+        }
+
+      }, 350);
+    }
+
+    downloadBtn.addEventListener("click", startFakeDownload);
+
+    // 自動開始
+    startFakeDownload();
+  </script>
+
+</body>
+</html>
